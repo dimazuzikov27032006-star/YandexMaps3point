@@ -14,12 +14,10 @@ import kotlin.coroutines.resume
 
 object GeocoderService {
 
-    // Инициализируем менеджер поиска из уже подключённого MapKit SDK
     private val searchManager by lazy {
         SearchFactory.getInstance().createSearchManager(SearchManagerType.COMBINED)
     }
 
-    // Сохраняем ссылку на сессию, чтобы её не удалил сборщик мусора во время запроса
     private var activeSession: Session? = null
 
     suspend fun searchAddress(query: String): Pair<Point, String>? =
@@ -29,11 +27,10 @@ object GeocoderService {
                 return@suspendCancellableCoroutine
             }
 
-            // Область поиска по всей России / миру
             val searchArea = Geometry.fromBoundingBox(
                 BoundingBox(
-                    Point(41.0, 19.0),   // Юго-запад
-                    Point(82.0, 180.0)   // Северо-восток
+                    Point(41.0, 19.0),
+                    Point(82.0, 180.0)
                 )
             )
 

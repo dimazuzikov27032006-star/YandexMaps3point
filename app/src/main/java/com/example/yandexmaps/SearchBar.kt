@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.yandexmaps.ui.theme.AppColors
 
 @Composable
 fun SearchBar(
@@ -20,7 +21,7 @@ fun SearchBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .background(AppColors.Surface, RoundedCornerShape(12.dp))
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -36,12 +37,17 @@ fun SearchBar(
 
         Button(
             onClick = { onSearch(query) },
-            enabled = !isSearching
+            enabled = !isSearching,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AppColors.Primary,
+                contentColor = AppColors.OnPrimary
+            )
         ) {
             if (isSearching) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp
+                    strokeWidth = 2.dp,
+                    color = AppColors.OnPrimary
                 )
             } else {
                 Text("Найти")

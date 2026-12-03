@@ -2,10 +2,12 @@ package com.example.yandexmaps.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+object AppColors {
+    val Primary = Color(0xFF1976D2)          // Основной синий (кнопки, плашка расстояния)
+    val OnPrimary = Color(0xFFFFFFFF)        // Белый текст на синем фоне
+    val Surface = Color(0xFFFFFFFF)          // Белый фон панели поиска
+    val ErrorBackground = Color(0xFFFFDAD6)  // Светло-красный фон ошибки
+    val ErrorText = Color(0xFF410002)        // Тёмно-красный текст ошибки
+    val TriangleStroke = Color(0xFF1976D2)   // Цвет линий треугольника
+    val TriangleFill = Color(0x402196F3)     // Полупрозрачная заливка треугольника (40 — прозрачность)
+}

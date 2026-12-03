@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -14,9 +15,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.yandexmaps.MapViewModel
+import com.example.yandexmaps.ui.theme.AppColors
 import com.yandex.mapkit.Animation
 import com.yandex.mapkit.MapKitFactory
+import com.yandex.mapkit.geometry.LinearRing
 import com.yandex.mapkit.geometry.Point
+import com.yandex.mapkit.geometry.Polygon
 import com.yandex.mapkit.geometry.Polyline
 import com.yandex.mapkit.map.CameraPosition
 import com.yandex.mapkit.map.InputListener
@@ -28,7 +32,6 @@ fun MapScreen(viewModel: MapViewModel = viewModel()) {
     var map by remember { mutableStateOf<Map?>(null) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
-    // Слушатель кликов по любой точке карты
     val inputListener = remember {
         object : InputListener {
             override fun onMapTap(map: Map, point: Point) {
@@ -39,7 +42,6 @@ fun MapScreen(viewModel: MapViewModel = viewModel()) {
         }
     }
 
-    // Привязка жизненного цикла при сворачивании/разворачивании приложения
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, mapViewRef) {
         val view = mapViewRef ?: return@DisposableEffect onDispose {}
@@ -63,7 +65,6 @@ fun MapScreen(viewModel: MapViewModel = viewModel()) {
         AndroidView(
             factory = { context ->
                 MapView(context).also { view ->
-                    // Гарантированный старт сразу при создании View
                     MapKitFactory.getInstance().onStart()
                     view.onStart()
 
@@ -71,21 +72,19 @@ fun MapScreen(viewModel: MapViewModel = viewModel()) {
                     val mapObj = view.mapWindow.map
                     map = mapObj
 
-                    // Камера в Москву
                     mapObj.move(
                         CameraPosition(Point(55.751244, 37.618423), 12f, 0f, 0f),
                         Animation(Animation.Type.SMOOTH, 1f),
                         null
                     )
 
-                    // Клик по карте → добавление маркера
                     mapObj.addInputListener(inputListener)
                 }
             },
             modifier = Modifier.fillMaxSize()
         )
 
-        // Слой с маркерами и линией
+        // Отрисовка маркеров, отрезка или треугольника
         LaunchedEffect(viewModel.markers) {
             val m = map ?: return@LaunchedEffect
             val objects = m.mapObjects
@@ -96,12 +95,37 @@ fun MapScreen(viewModel: MapViewModel = viewModel()) {
                 marker.title?.let { placemark.setText(it) }
             }
 
-            // Линия между последними двумя маркерами
-            if (viewModel.markers.size >= 2) {
-                val p1 = viewModel.markers[viewModel.markers.size - 2].point
-                val p2 = viewModel.markers.last().point
-                objects.addPolyline(Polyline(listOf(p1, p2)))
+            when (viewModel.markers.size) {
+                2 -> {
+                    val p1 = viewModel.markers[0].point
+                    val p2 = viewModel.markers[1].point
+                    objects.addPolyline(Polyline(listOf(p1, p2)))
+                }
+                3 -> {
+                    val p1 = viewModel.markers[0].point
+                    val p2 = viewModel.markers[1].point
+                    val p3 = viewModel.markers[2].point
+
+                    val ring = LinearRing(listOf(p1, p2, p3, p1))
+                    val polygon = objects.addPolygon(Polygon(ring, emptyList()))
+                    polygon.strokeColor = AppColors.TriangleStroke.toArgb()
+                    polygon.strokeWidth = 3f
+                    polygon.fillColor = AppColors.TriangleFill.toArgb()
+                }
             }
+        }
+
+        // Перелёт камеры к найденному адресу
+        LaunchedEffect(viewModel.cameraTarget) {
+            val target = viewModel.cameraTarget ?: return@LaunchedEffect
+            val m = map ?: return@LaunchedEffect
+
+            m.move(
+                CameraPosition(target, 13f, 0f, 0f),
+                Animation(Animation.Type.SMOOTH, 1f),
+                null
+            )
+            viewModel.onCameraMoved()
         }
 
         // Поиск сверху
@@ -119,51 +143,40 @@ fun MapScreen(viewModel: MapViewModel = viewModel()) {
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 90.dp)
-                    .background(
-                        MaterialTheme.colorScheme.errorContainer,
-                        RoundedCornerShape(8.dp)
-                    )
+                    .background(AppColors.ErrorBackground, RoundedCornerShape(8.dp))
                     .padding(8.dp)
             ) {
                 Text(
                     text = error,
-                    color = MaterialTheme.colorScheme.onErrorContainer
+                    color = AppColors.ErrorText
                 )
             }
         }
 
-        // Расстояние
-        viewModel.getLastTwoDistance()?.let { distance ->
+        // Расстояние / Периметр треугольника
+        viewModel.getTotalDistance()?.let { distance ->
             DistanceBadge(
                 distance = distance,
+                isTriangle = viewModel.markers.size == 3,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 80.dp)
             )
         }
 
-        // Кнопка «Очистить»
+        // Кнопка «Очистить карту»
         Button(
             onClick = { viewModel.clearMarkers() },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AppColors.Primary,
+                contentColor = AppColors.OnPrimary
+            )
         ) {
             Text("Очистить карту")
         }
-        // Перелёт камеры к найденному адресу
-        LaunchedEffect(viewModel.cameraTarget) {
-            val target = viewModel.cameraTarget ?: return@LaunchedEffect
-            val m = map ?: return@LaunchedEffect
-
-            m.move(
-                CameraPosition(target, 13f, 0f, 0f),
-                Animation(Animation.Type.SMOOTH, 1f),
-                null
-            )
-            viewModel.onCameraMoved()
-        }
-
     }
 }
